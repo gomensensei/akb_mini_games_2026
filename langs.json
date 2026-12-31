@@ -1,5 +1,6 @@
 {
   "zh-HK": {
+    "cloud_guest_merge": "要將這部裝置的訪客進度合併至目前帳戶嗎？取消可保留兩份獨立進度。",
     "app_title": "AKB48 粉絲入門挑戰",
     "app_subtitle": "粉絲專屬趣味小遊戲！",
     "select_mode": "選擇模式",
@@ -120,12 +121,13 @@
     "cloud_auto_sync_ready": "已登入；之後進度會自動同步。",
     "cloud_auto_imported": "已自動將本機進度同步到雲端。",
     "cloud_auto_merged": "已自動合併本機同雲端進度，並同步到雲端。",
-    "cloud_synced_dex_fk_warning": "主要進度已同步；成員圖鑑表被 Supabase member_id FK 擋住，請套用 SQL fix。",
+    "cloud_synced_dex_fk_warning": "圖鑑已隨遊戲進度儲存。重新連線後會再嘗試更新成員清單。",
     "privacy_promise": "未經你同意，不會公開你的資料。",
     "report_bug": "回報錯誤",
     "donate": "捐款支持"
   },
   "zh-TW": {
+    "cloud_guest_merge": "要將這部裝置的訪客進度合併到目前帳號嗎？取消可分開保留進度。",
     "app_title": "AKB48 粉絲入門挑戰",
     "app_subtitle": "粉絲專屬趣味小遊戲！",
     "select_mode": "選擇模式",
@@ -248,12 +250,13 @@
     "cloud_auto_sync_ready": "已登入；之後進度會自動同步。",
     "cloud_auto_imported": "已自動將本機進度同步到雲端。",
     "cloud_auto_merged": "已自動合併本機與雲端進度，並同步到雲端。",
-    "cloud_synced_dex_fk_warning": "主要進度已同步；成員圖鑑表被 Supabase member_id FK 擋住，請套用 SQL fix。",
+    "cloud_synced_dex_fk_warning": "圖鑑已隨遊戲進度儲存。重新連線後會再嘗試更新成員清單。",
     "privacy_promise": "未經你同意，不會公開你的資料。",
     "report_bug": "回報錯誤",
     "donate": "捐款支持"
   },
   "zh-CN": {
+    "cloud_guest_merge": "要将此设备的访客进度合并到当前账号吗？取消可分别保留进度。",
     "app_title": "AKB48 粉丝入门挑战",
     "app_subtitle": "粉丝专属趣味小游戏！",
     "select_mode": "选择模式",
@@ -376,12 +379,13 @@
     "cloud_auto_sync_ready": "已登录；之后进度会自动同步。",
     "cloud_auto_imported": "已自动将本机进度同步到云端。",
     "cloud_auto_merged": "已自动合并本机与云端进度，并同步到云端。",
-    "cloud_synced_dex_fk_warning": "主要进度已同步；成员图鉴表被 Supabase member_id FK 阻挡，请套用 SQL fix。",
+    "cloud_synced_dex_fk_warning": "图鉴已随游戏进度保存。重新联网后会重试更新成员列表。",
     "privacy_promise": "未经你同意，不会公开你的资料。",
     "report_bug": "报告错误",
     "donate": "捐款支持"
   },
   "ja": {
+    "cloud_guest_merge": "この端末のゲストの進行状況を現在のアカウントに統合しますか？ キャンセルすると別々に保存されます。",
     "app_title": "AKB48 ファン入門テスト",
     "app_subtitle": "ファン専用ミニゲーム！",
     "select_mode": "モード選択",
@@ -504,12 +508,13 @@
     "cloud_auto_sync_ready": "ログインしました。以後の進行状況は自動同期されます。",
     "cloud_auto_imported": "端末の進行状況を自動でクラウドに同期しました。",
     "cloud_auto_merged": "端末とクラウドの進行状況を自動で統合し、クラウドに同期しました。",
-    "cloud_synced_dex_fk_warning": "主な進行状況は同期済みです。メンバー図鑑テーブルは Supabase member_id FK にブロックされています。SQL fix を適用してください。",
+    "cloud_synced_dex_fk_warning": "図鑑は進行状況と一緒に保存されました。再接続時にメンバー一覧の同期を再試行します。",
     "privacy_promise": "同意なしにあなたのデータを公開しません。",
     "report_bug": "バグ報告",
     "donate": "カンパ"
   },
   "en": {
+    "cloud_guest_merge": "Merge guest progress on this device into this account? Cancel to keep them separate.",
     "app_title": "AKB48 Fan Quest",
     "app_subtitle": "Fan-exclusive Mini Games!",
     "select_mode": "Select Mode",
@@ -632,12 +637,13 @@
     "cloud_auto_sync_ready": "Signed in. Progress will sync automatically from now on.",
     "cloud_auto_imported": "Local progress was automatically synced to cloud.",
     "cloud_auto_merged": "Local and cloud progress were automatically merged and synced.",
-    "cloud_synced_dex_fk_warning": "Main progress synced; member dex table is blocked by the Supabase member_id FK. Apply the SQL fix.",
+    "cloud_synced_dex_fk_warning": "Your album is saved with your progress. The member list will sync again when you reconnect.",
     "privacy_promise": "We will not make your data public without your consent.",
     "report_bug": "Report Bug",
     "donate": "Donate"
   },
   "ko": {
+    "cloud_guest_merge": "이 기기의 게스트 진행 상황을 현재 계정에 합칠까요? 취소하면 별도로 보관됩니다.",
     "app_title": "AKB48 팬 입문 테스트",
     "app_subtitle": "팬 전용 미니 게임!",
     "select_mode": "모드 선택",
@@ -760,12 +766,13 @@
     "cloud_auto_sync_ready": "로그인했습니다. 이제 진행 상황이 자동으로 동기화됩니다.",
     "cloud_auto_imported": "로컬 진행 상황을 자동으로 클라우드에 동기화했습니다.",
     "cloud_auto_merged": "로컬과 클라우드 진행 상황을 자동으로 병합하고 동기화했습니다.",
-    "cloud_synced_dex_fk_warning": "주요 진행 상황은 동기화됐습니다. 멤버 도감 테이블은 Supabase member_id FK에 의해 막혀 있습니다. SQL fix를 적용해 주세요.",
+    "cloud_synced_dex_fk_warning": "도감이 게임 진행 상황과 함께 저장되었습니다. 다시 연결하면 멤버 목록 동기화를 재시도합니다.",
     "privacy_promise": "동의 없이 데이터를 공개하지 않습니다.",
     "report_bug": "버그 신고",
     "donate": "후원하기"
   },
   "th": {
+    "cloud_guest_merge": "รวมความคืบหน้าของผู้เยี่ยมชมในเครื่องนี้เข้ากับบัญชีนี้ไหม หากต้องการเก็บแยกกันให้กดยกเลิก",
     "app_title": "บททดสอบแฟนคลับ AKB48",
     "app_subtitle": "มินิเกมสำหรับแฟนคลับ!",
     "select_mode": "เลือกโหมด",
@@ -888,12 +895,13 @@
     "cloud_auto_sync_ready": "เข้าสู่ระบบแล้ว จากนี้ความคืบหน้าจะซิงก์อัตโนมัติ",
     "cloud_auto_imported": "ซิงก์ความคืบหน้าในเครื่องไปยังคลาวด์อัตโนมัติแล้ว",
     "cloud_auto_merged": "รวมความคืบหน้าในเครื่องกับคลาวด์และซิงก์อัตโนมัติแล้ว",
-    "cloud_synced_dex_fk_warning": "ซิงก์ความคืบหน้าหลักแล้ว แต่ตาราง member dex ถูกบล็อกโดย Supabase member_id FK กรุณาใช้ SQL fix",
+    "cloud_synced_dex_fk_warning": "บันทึกสมุดสะสมพร้อมความคืบหน้าเกมแล้ว เมื่อเชื่อมต่ออีกครั้ง ระบบจะลองซิงก์รายชื่อสมาชิกใหม่",
     "privacy_promise": "เราจะไม่เปิดเผยข้อมูลของคุณต่อสาธารณะโดยไม่ได้รับความยินยอมจากคุณ",
     "report_bug": "รายงานข้อผิดพลาด",
     "donate": "สนับสนุน"
   },
   "id": {
+    "cloud_guest_merge": "Gabungkan progres tamu di perangkat ini ke akun ini? Pilih Batal untuk menyimpannya secara terpisah.",
     "app_title": "Tes Fans AKB48",
     "app_subtitle": "Mini-game eksklusif untuk fans!",
     "select_mode": "Pilih Mode",
@@ -1016,7 +1024,7 @@
     "cloud_auto_sync_ready": "Sudah masuk. Mulai sekarang progres akan sinkron otomatis.",
     "cloud_auto_imported": "Progres lokal otomatis disinkronkan ke cloud.",
     "cloud_auto_merged": "Progres lokal dan cloud otomatis digabung lalu disinkronkan.",
-    "cloud_synced_dex_fk_warning": "Progres utama tersinkron; tabel member dex diblokir oleh Supabase member_id FK. Terapkan SQL fix.",
+    "cloud_synced_dex_fk_warning": "Album tersimpan bersama progres permainan. Daftar anggota akan disinkronkan lagi saat perangkat terhubung.",
     "privacy_promise": "Kami tidak akan mempublikasikan data Anda tanpa persetujuan Anda.",
     "report_bug": "Laporkan Bug",
     "donate": "Donasi"

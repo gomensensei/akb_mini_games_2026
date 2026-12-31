@@ -38,23 +38,36 @@ function getCurrentLevel(score = userData.totalScore) {
     return Math.floor((Number(score) || 0) / 10000) + 1;
 }
 
-// RPG data storage
-let userData = {
-    totalScore: parseInt(localStorage.getItem('akb_total_xp')) || 0,
-    unlockedIds: uniqueIds(readStoredJson('akb_unlocked', [])),
-    myOshiId: localStorage.getItem('akb_my_oshi') || null,
-    gameProgress: normalizeGameProgress(readStoredJson(GAME_PROGRESS_STORAGE_KEY, {}))
-};
+// Unscoped keys remain the guest save. Signed-in progress never writes to them.
+function guestProgress() {
+    const oshi = localStorage.getItem('akb_my_oshi');
+    return {
+        totalScore: parseInt(localStorage.getItem('akb_total_xp')) || 0,
+        unlockedIds: uniqueIds(readStoredJson('akb_unlocked', [])),
+        myOshiId: oshi && oshi !== 'null' ? oshi : null,
+        gameProgress: normalizeGameProgress(readStoredJson(GAME_PROGRESS_STORAGE_KEY, {}))
+    };
+}
+
+let userData = guestProgress();
+const progressKey = id => 'akb_quest_account:' + id;
+let questSession = 0;
+let syncing = false;
+let changedDuringSync = false;
 
 function saveUserData(options = {}) {
     // 確保存入時剔除重複及 null 數據
     userData.unlockedIds = uniqueIds(userData.unlockedIds);
     userData.gameProgress = normalizeGameProgress(userData.gameProgress);
-    localStorage.setItem('akb_total_xp', userData.totalScore);
-    localStorage.setItem('akb_unlocked', JSON.stringify(userData.unlockedIds));
-    localStorage.setItem('akb_my_oshi', userData.myOshiId);
-    localStorage.setItem(GAME_PROGRESS_STORAGE_KEY, JSON.stringify(userData.gameProgress));
-    if (!options.skipCloud) scheduleCloudSave("local_change");
+    if (cloud.user) {
+        localStorage.setItem(progressKey(cloud.user.id), JSON.stringify(userData));
+        if (!options.skipCloud) scheduleCloudSave();
+    } else {
+        localStorage.setItem('akb_total_xp', userData.totalScore);
+        localStorage.setItem('akb_unlocked', JSON.stringify(userData.unlockedIds));
+        localStorage.setItem('akb_my_oshi', userData.myOshiId || '');
+        localStorage.setItem(GAME_PROGRESS_STORAGE_KEY, JSON.stringify(userData.gameProgress));
+    }
 }
 
 function getLevelLabel(score) {
@@ -140,7 +153,7 @@ function getValidPool() { return membersDB.filter(m => m.imgLoaded && isSelectab
 
 async function loadData() {
     try {
-        const [mRes, lRes] = await Promise.all([ fetch('members.json'), fetch('langs.json') ]);
+        const [mRes, lRes] = await Promise.all([ fetch('members.json'), fetch('langs.json?v=20270101-sync') ]);
         if (!mRes.ok || !lRes.ok) throw new Error("JSON files not found");
         const mRaw = await mRes.json();
         langs = await lRes.json();
@@ -286,16 +299,10 @@ const cloud = {
     ready: false,
     busy: false,
     eventsBound: false,
-    syncEnabled: false,
     saveTimer: null,
     statusKey: "cloud_local_only",
     messageKey: "cloud_login_hint",
-    messageVars: {},
-    profile: null,
-    progressRows: [],
-    dexRows: [],
-    dexFkWarning: false,
-    cloudSnapshot: null
+    messageVars: {}
 };
 
 function getCloudDisplayName() {
@@ -361,7 +368,7 @@ function hasLocalProgress() {
         Number(userData.totalScore) > 0 ||
         uniqueIds(userData.unlockedIds).length > 0 ||
         userData.myOshiId ||
-        progress.totalSessions > 0
+        progress.totalSessions > 0 || Object.keys(progress.games).length > 0 || Object.keys(progress.modes).length > 0
     );
 }
 
@@ -372,7 +379,7 @@ function hasSnapshotProgress(snapshot) {
         Number(snapshot.xp ?? snapshot.totalScore) > 0 ||
         uniqueIds(snapshot.unlockedIds).length > 0 ||
         snapshot.myOshiId ||
-        progress.totalSessions > 0
+        progress.totalSessions > 0 || Object.keys(progress.games).length > 0 || Object.keys(progress.modes).length > 0
     );
 }
 
@@ -477,21 +484,23 @@ function cloudRowsToSnapshot(profile, progressRows = [], dexRows = []) {
     const profileData = profile?.profile_data && typeof profile.profile_data === "object" ? profile.profile_data : {};
     const globalRow = progressRows.find(row => row.game_slug === CLOUD_GAME_SLUG_GLOBAL);
     const globalData = globalRow?.progress_data && typeof globalRow.progress_data === "object" ? globalRow.progress_data : {};
-    let gameProgress = normalizeGameProgress(profileData.gameProgress || globalData.gameProgress || globalData);
+    const gameProgress = mergeGameProgress(profileData.gameProgress, globalData.gameProgress || globalData);
 
     progressRows.forEach(row => {
         const data = row.progress_data && typeof row.progress_data === "object" ? row.progress_data : {};
         if (row.game_slug?.startsWith("mode_")) {
-            gameProgress.modes[row.game_slug.replace("mode_", "")] = data.modeData || data;
+            const key = row.game_slug.slice(5);
+            gameProgress.modes[key] = mergeProgressEntry(gameProgress.modes[key], data.modeData || data);
         }
         if (row.game_slug?.startsWith("game_")) {
-            gameProgress.games[row.game_slug.replace("game_", "")] = data.gameData || data;
+            const key = row.game_slug.slice(5);
+            gameProgress.games[key] = mergeProgressEntry(gameProgress.games[key], data.gameData || data);
         }
     });
 
     const profileDex = Array.isArray(profileData.memberDex) ? profileData.memberDex : [];
     const dexIds = dexRows.map(row => row.member_id);
-    const unlockedIds = uniqueIds([...(profileData.unlockedIds || []), ...dexIds]);
+    const unlockedIds = uniqueIds([...(profileData.unlockedIds || []), ...(globalData.unlockedIds || []), ...dexIds]);
     const memberDex = unlockedIds.map(memberId => {
         const dexRow = dexRows.find(row => String(row.member_id) === String(memberId));
         const profileEntry = profileDex.find(entry => String(entry.member_id) === String(memberId));
@@ -503,7 +512,7 @@ function cloudRowsToSnapshot(profile, progressRows = [], dexRows = []) {
         };
     });
 
-    const xp = Number(profile?.xp ?? profileData.xp ?? profileData.totalScore ?? globalData.xp) || 0;
+    const xp = Math.max(Number(profile?.xp) || 0, Number(profileData.xp ?? profileData.totalScore) || 0, Number(globalData.xp) || 0);
     return {
         version: 1,
         app: profileData.app || "akb_mini_games_2026",
@@ -551,7 +560,7 @@ function mergeProgressEntry(localEntry = {}, cloudEntry = {}) {
         ...latest,
         playCount: Math.max(Number(localEntry.playCount) || 0, Number(cloudEntry.playCount) || 0),
         highScore: Math.max(Number(localEntry.highScore) || 0, Number(cloudEntry.highScore) || 0),
-        lastScore: Number(latest.lastScore) || Math.max(Number(localEntry.lastScore) || 0, Number(cloudEntry.lastScore) || 0),
+        lastScore: Number(latest.lastScore ?? localEntry.lastScore ?? cloudEntry.lastScore) || 0,
         games: uniqueIds([...(cloudEntry.games || []), ...(localEntry.games || [])])
     };
 }
@@ -577,7 +586,7 @@ function mergeGameProgress(localProgress = {}, cloudProgress = {}) {
         totalSessions: Math.max(Number(local.totalSessions) || 0, Number(remote.totalSessions) || 0),
         lastPlayedAt: latest.lastPlayedAt || local.lastPlayedAt || remote.lastPlayedAt || null,
         lastMode: latest.lastMode || local.lastMode || remote.lastMode || null,
-        lastScore: Number(latest.lastScore) || Math.max(Number(local.lastScore) || 0, Number(remote.lastScore) || 0),
+        lastScore: Number(latest.lastScore) || 0,
         modes,
         games
     };
@@ -631,22 +640,47 @@ function isMemberDexForeignKeyError(err) {
     return err?.code === "23503" && String(err.message || "").includes("fan_quest_member_dex");
 }
 
-function scheduleCloudSave(reason = "local_change") {
-    if (!cloud.ready || !cloud.user || !cloud.syncEnabled) return;
+function scheduleCloudSave() {
+    if (!cloud.ready || !cloud.user) return;
+    if (syncing) changedDuringSync = true;
     clearTimeout(cloud.saveTimer);
     updateCloudUI("cloud_unsaved_changes");
-    cloud.saveTimer = setTimeout(() => {
-        saveCloudSnapshot({ silent: true, force: true, reason }).catch(err => {
-            console.warn("Cloud autosave failed", err);
-        });
-    }, 4000);
+    cloud.saveTimer = setTimeout(syncQuest, 4000);
 }
 
-function requireCloudUser() {
-    if (cloud.ready && cloud.user && cloud.client) return true;
-    updateCloudUI("cloud_local_only");
-    setCloudMessageKey("cloud_login_required");
-    return false;
+function selectQuestUser(user, event) {
+    if (user?.id === cloud.user?.id) return;
+    ++questSession;
+    clearTimeout(cloud.saveTimer);
+    // A round belongs to the user who started it, including login changes in another tab.
+    if (App.roundOwner !== undefined) {
+        App.goHome();
+        return;
+    }
+    document.getElementById("oshiSelectModal")?.classList.add("hidden");
+    syncing = changedDuringSync = false;
+    cloud.user = user || null;
+    const guest = guestProgress();
+    const key = user && progressKey(user.id);
+    const cached = user && readStoredJson(key, null);
+    userData = guest;
+    if (user) {
+        // Never assume that a guest or legacy save belongs to the next account.
+        const offer = hasSnapshotProgress(guest) && localStorage.getItem(key + ':guest') !== JSON.stringify(guest);
+        userData = cached || { totalScore: 0, unlockedIds: [], myOshiId: null, gameProgress: normalizeGameProgress() };
+        if (offer) {
+            if (window.confirm(t("cloud_guest_merge"))) {
+                const merged = mergeFanQuestSnapshots(buildFanQuestSnapshot(), guest);
+                applyFanQuestSnapshot(merged);
+            }
+            localStorage.setItem(key + ':guest', JSON.stringify(guest));
+        }
+        setCloudMessageKey("cloud_signed_in");
+        cloud.saveTimer = setTimeout(syncQuest, 0);
+    } else setCloudMessageKey(event === "SIGNED_OUT" ? "cloud_logged_out" : "cloud_login_hint");
+    App.updateHeaderStats();
+    if (document.querySelector("#albumModal:not(.hidden)")) App.showAlbum();
+    updateCloudUI(user ? "cloud_save_available" : "cloud_local_only");
 }
 
 async function initCloudSave() {
@@ -666,26 +700,10 @@ async function initCloudSave() {
         cloud.ready = true;
         const { data, error } = await cloud.client.auth.getSession();
         if (error) throw error;
-        cloud.user = data.session?.user || null;
-        cloud.client.auth.onAuthStateChange(async (event, session) => {
-            cloud.user = session?.user || null;
-            cloud.syncEnabled = false;
-            cloud.cloudSnapshot = null;
-            if (!cloud.user) {
-                setCloudMessageKey(event === "SIGNED_OUT" ? "cloud_logged_out" : "cloud_login_hint");
-                updateCloudUI("cloud_local_only");
-                return;
-            }
-            setCloudMessageKey("cloud_signed_in");
-            updateCloudUI("cloud_save_available");
-            await loadCloudSnapshot({ silent: true });
-        });
-        if (cloud.user) {
-            await loadCloudSnapshot({ silent: true });
-        } else {
-            setCloudMessageKey("cloud_login_hint");
-            updateCloudUI("cloud_local_only");
-        }
+        selectQuestUser(data.session?.user);
+        cloud.client.auth.onAuthStateChange((event, session) => selectQuestUser(session?.user, event));
+        window.addEventListener("online", syncQuest);
+        if (!cloud.user) setCloudMessageKey("cloud_login_hint");
     } catch (err) {
         console.warn("Cloud Save init failed", err);
         cloud.ready = false;
@@ -761,13 +779,12 @@ async function loginCloudAccount(event) {
             );
         if (result.error) throw result.error;
         window.Tool48Security?.clearAuthFailures(email);
-        cloud.user = result.data.session?.user || cloud.user;
+        if (result.data.session) selectQuestUser(result.data.session.user);
         setCloudMessageKey(cloud.user ? "cloud_signed_in" : "cloud_signup_needs_confirm");
         updateCloudUI(cloud.user ? "cloud_save_available" : "cloud_local_only");
         if (cloud.user) {
             document.getElementById("accountPopover").hidden = true;
             document.getElementById("accountToggleBtn")?.setAttribute("aria-expanded", "false");
-            await loadCloudSnapshot({ silent: true });
         }
     } catch (err) {
         console.warn("Account action failed", err);
@@ -815,10 +832,9 @@ async function logoutCloudAccount() {
     if (!cloud.client) return;
     setCloudBusy(true);
     try {
-        await cloud.client.auth.signOut();
-        cloud.user = null;
-        cloud.syncEnabled = false;
-        cloud.cloudSnapshot = null;
+        const { error } = await cloud.client.auth.signOut();
+        if (error) throw error;
+        selectQuestUser(null, "SIGNED_OUT");
         setCloudMessageKey("cloud_logged_out");
         updateCloudUI("cloud_local_only");
     } catch (err) {
@@ -829,140 +845,85 @@ async function logoutCloudAccount() {
     }
 }
 
-async function loadCloudSnapshot({ silent = false } = {}) {
-    if (!requireCloudUser()) return null;
-    if (!silent) setCloudBusy(true);
-    if (!silent) updateCloudUI("cloud_syncing");
-    try {
-        const userId = cloud.user.id;
-        const [profileRes, progressRes, dexRes] = await Promise.all([
-            cloud.client.from("fan_quest_profiles").select("user_id,level,xp,title,profile_data,updated_at").eq("user_id", userId).maybeSingle(),
-            cloud.client.from("fan_quest_progress").select("id,user_id,game_slug,progress_data,updated_at").eq("user_id", userId),
-            cloud.client.from("fan_quest_member_dex").select("user_id,member_id,unlocked_at,card_data").eq("user_id", userId)
-        ]);
-
-        if (profileRes.error) throw profileRes.error;
-        if (progressRes.error) throw progressRes.error;
-        if (dexRes.error) throw dexRes.error;
-
-        cloud.profile = profileRes.data || null;
-        cloud.progressRows = progressRes.data || [];
-        cloud.dexRows = dexRes.data || [];
-        const hasCloudRows = Boolean(cloud.profile || cloud.progressRows.length || cloud.dexRows.length);
-        cloud.cloudSnapshot = hasCloudRows ? cloudRowsToSnapshot(cloud.profile, cloud.progressRows, cloud.dexRows) : null;
-
-        if (!cloud.cloudSnapshot) {
-            cloud.syncEnabled = true;
-            if (hasLocalProgress()) {
-                const saveResult = await saveCloudSnapshot({ silent: true, force: true, reason: "auto_initial_import" });
-                if (saveResult?.ok && !saveResult.dexFkWarning) {
-                    setCloudMessageKey("cloud_auto_imported");
-                    updateCloudUI("cloud_synced");
-                }
-            } else {
-                setCloudMessageKey("cloud_auto_sync_ready");
-                updateCloudUI("cloud_save_available");
-            }
-            return null;
-        }
-
-        const localSnapshot = buildFanQuestSnapshot();
-        const localHasProgress = hasLocalProgress();
-        const differs = snapshotsDiffer(localSnapshot, cloud.cloudSnapshot);
-        if (!localHasProgress) {
-            applyFanQuestSnapshot(cloud.cloudSnapshot);
-            cloud.syncEnabled = true;
-            setCloudMessageKey("cloud_progress_loaded");
-            updateCloudUI("cloud_progress_loaded");
-        } else if (differs) {
-            const mergedSnapshot = mergeFanQuestSnapshots(localSnapshot, cloud.cloudSnapshot);
-            applyFanQuestSnapshot(mergedSnapshot);
-            cloud.syncEnabled = true;
-            const saveResult = await saveCloudSnapshot({ silent: true, force: true, reason: "auto_merge" });
-            if (saveResult?.ok && !saveResult.dexFkWarning) {
-                setCloudMessageKey("cloud_auto_merged");
-                updateCloudUI("cloud_synced");
-            }
-        } else {
-            applyFanQuestSnapshot(cloud.cloudSnapshot);
-            cloud.syncEnabled = true;
-            setCloudMessageKey("cloud_synced");
-            updateCloudUI("cloud_synced");
-        }
-        return cloud.cloudSnapshot;
-    } catch (err) {
-        console.warn("Load cloud progress failed", err);
-        setCloudMessageKey("cloud_load_failed", { message: err.message || "" });
-        updateCloudUI("cloud_save_failed_local_kept");
-        return null;
-    } finally {
-        if (!silent) setCloudBusy(false);
-    }
-}
-
-async function saveCloudSnapshot({ manual = false, silent = false, force = false, reason = "manual" } = {}) {
-    if (!requireCloudUser()) return;
-    const snapshot = buildFanQuestSnapshot();
-        if (!force && cloud.cloudSnapshot && !cloud.syncEnabled && snapshotsDiffer(snapshot, cloud.cloudSnapshot)) {
-        const ok = window.confirm(t("cloud_confirm_overwrite"));
-        if (!ok) {
-            setCloudMessageKey("cloud_conflict_cancelled");
-            updateCloudUI("cloud_unsaved_changes");
-            return { ok: false, cancelled: true };
-        }
-    }
-
-    if (!silent) setCloudBusy(true);
+// Read again before each merge. A failed read never means an empty account.
+async function syncQuest() {
+    if (!cloud.user || syncing) return;
+    clearTimeout(cloud.saveTimer);
+    const session = questSession;
+    const userId = cloud.user.id;
+    syncing = true;
+    changedDuringSync = false;
     updateCloudUI("cloud_syncing");
     try {
-        cloud.dexFkWarning = false;
-        const userId = cloud.user.id;
-        const profilePayload = {
-            user_id: userId,
-            level: snapshot.level,
-            xp: snapshot.xp,
-            title: snapshot.title,
-            profile_data: { ...snapshot, saveReason: reason },
-            updated_at: snapshot.savedAt
-        };
-
-        await upsertProfileRecord(profilePayload);
-
-        for (const row of buildProgressPayloads(snapshot)) {
-            await upsertProgressRecord(row.game_slug, row.progress_data);
+        const [profile, progress, dex] = await Promise.all([
+            cloud.client.from("fan_quest_profiles").select("user_id,level,xp,title,profile_data,updated_at").eq("user_id", userId).maybeSingle(),
+            cloud.client.from("fan_quest_progress").select("game_slug,progress_data,updated_at").eq("user_id", userId).not("game_slug", "like", "akb-song-quiz:%"),
+            cloud.client.from("fan_quest_member_dex").select("member_id,unlocked_at,card_data").eq("user_id", userId)
+        ]);
+        if (session !== questSession) return;
+        for (const result of [profile, progress, dex]) if (result.error) throw result.error;
+        const rows = progress.data.filter(row => /^(fan_quest_global$|mode_|game_)/.test(row.game_slug));
+        const remote = profile.data || rows.length || dex.data.length
+            ? cloudRowsToSnapshot(profile.data, rows, dex.data) : null;
+        const local = buildFanQuestSnapshot();
+        const merged = hasLocalProgress() ? mergeFanQuestSnapshots(local, remote) : remote;
+        if (!merged) {
+            setCloudMessageKey("cloud_auto_sync_ready");
+            updateCloudUI("cloud_save_available");
+            return;
         }
-
-        let dexFkWarning = false;
-        if (snapshot.memberDex.length) {
-            try {
-                await upsertMemberDexRows(snapshot.memberDex);
-            } catch (err) {
-                if (!isMemberDexForeignKeyError(err)) throw err;
-                dexFkWarning = true;
-                console.warn("Member dex table is blocked by its member_id foreign key. Profile JSON still contains the member dex snapshot.", err);
+        if (snapshotsDiffer(local, merged)) applyFanQuestSnapshot(merged);
+        let warning = false;
+        const missingDex = merged.memberDex.filter(entry => !dex.data.some(row => String(row.member_id) === String(entry.member_id)));
+        const needsProfile = !profile.data || profile.data.xp !== merged.xp || snapshotsDiffer(merged, profile.data.profile_data);
+        const payloads = buildProgressPayloads(merged);
+        const changes = payloads.filter(item => {
+            const stored = rows.find(row => row.game_slug === item.game_slug)?.progress_data;
+            if (!stored) return true;
+            const comparable = value => JSON.stringify(sortObject({ ...value, savedAt: null, title: null }));
+            return comparable(stored) !== comparable(item.progress_data);
+        });
+        if (needsProfile || changes.length) {
+            const row = {
+                user_id: userId, level: getCurrentLevel(merged.xp), xp: merged.xp, title: getLevelLabel(merged.xp),
+                profile_data: { ...merged, saveReason: "auto_merge" }, updated_at: new Date().toISOString()
+            };
+            const table = cloud.client.from("fan_quest_profiles");
+            const result = profile.data
+                ? await table.update(row).eq("user_id", userId).eq("updated_at", profile.data.updated_at).select("user_id").single()
+                : await table.insert(row);
+            if (result.error) throw result.error;
+            for (const item of changes) {
+                if (session !== questSession) return;
+                await upsertProgressRecord(userId, item.game_slug, item.progress_data);
             }
         }
-
-        cloud.profile = profilePayload;
-        cloud.cloudSnapshot = snapshot;
-        cloud.dexFkWarning = dexFkWarning;
-        cloud.syncEnabled = true;
-        setCloudMessageKey(dexFkWarning ? "cloud_synced_dex_fk_warning" : (manual ? "cloud_saved" : "cloud_synced"));
-        updateCloudUI("cloud_synced");
-        return { ok: true, dexFkWarning };
-    } catch (err) {
-        console.warn("Save cloud progress failed", err);
-        setCloudMessageKey("cloud_save_failed", { message: window.Tool48Security?.guardMessage(err) || err.message || "" });
+        if (session !== questSession) return;
+        if (missingDex.length) {
+            try { await upsertMemberDexRows(userId, missingDex); }
+            catch (err) {
+                if (!isMemberDexForeignKeyError(err)) throw err;
+                warning = true;
+            }
+        }
+        if (session !== questSession) return;
+        setCloudMessageKey(warning ? "cloud_synced_dex_fk_warning" : "cloud_synced");
+        updateCloudUI(changedDuringSync ? "cloud_unsaved_changes" : "cloud_synced");
+    } catch (error) {
+        if (session !== questSession) return;
+        setCloudMessageKey("cloud_save_failed", { message: window.Tool48Security?.guardMessage(error) || "" });
         updateCloudUI("cloud_save_failed_local_kept");
-        return { ok: false, error: err };
     } finally {
-        if (!silent) setCloudBusy(false);
+        if (session === questSession) {
+            syncing = false;
+            if (changedDuringSync) scheduleCloudSave();
+        }
     }
 }
 
-async function upsertProgressRecord(gameSlug, progressData) {
+async function upsertProgressRecord(userId, gameSlug, progressData) {
     const payload = {
-        user_id: cloud.user.id,
+        user_id: userId,
         game_slug: gameSlug,
         progress_data: progressData,
         updated_at: new Date().toISOString()
@@ -984,7 +945,7 @@ async function upsertProgressRecord(gameSlug, progressData) {
         const updateResult = await cloud.client
             .from("fan_quest_progress")
             .update({ progress_data: payload.progress_data, updated_at: payload.updated_at })
-            .eq("id", existing.data.id);
+            .eq("id", existing.data.id).eq("user_id", userId).select("id").single();
         if (updateResult.error) throw updateResult.error;
     } else {
         const insertResult = await cloud.client.from("fan_quest_progress").insert(payload);
@@ -992,40 +953,9 @@ async function upsertProgressRecord(gameSlug, progressData) {
     }
 }
 
-async function upsertProfileRecord(profilePayload) {
-    const { error } = await cloud.client
-        .from("fan_quest_profiles")
-        .upsert(profilePayload, { onConflict: "user_id" });
-    if (!error) return;
-    if (error.code !== "42P10") throw error;
-
-    const existing = await cloud.client
-        .from("fan_quest_profiles")
-        .select("user_id")
-        .eq("user_id", profilePayload.user_id)
-        .maybeSingle();
-    if (existing.error) throw error;
-    if (existing.data?.user_id) {
-        const updateResult = await cloud.client
-            .from("fan_quest_profiles")
-            .update({
-                level: profilePayload.level,
-                xp: profilePayload.xp,
-                title: profilePayload.title,
-                profile_data: profilePayload.profile_data,
-                updated_at: profilePayload.updated_at
-            })
-            .eq("user_id", profilePayload.user_id);
-        if (updateResult.error) throw updateResult.error;
-    } else {
-        const insertResult = await cloud.client.from("fan_quest_profiles").insert(profilePayload);
-        if (insertResult.error) throw insertResult.error;
-    }
-}
-
-async function upsertMemberDexRows(memberDex) {
+async function upsertMemberDexRows(userId, memberDex) {
     const rows = memberDex.map(entry => ({
-        user_id: cloud.user.id,
+        user_id: userId,
         member_id: String(entry.member_id),
         unlocked_at: entry.unlocked_at || new Date().toISOString(),
         card_data: entry.card_data || {}
@@ -1172,6 +1102,7 @@ const App = {
     },
 
     async startGameFlow() {
+        this.roundOwner = questSession;
         document.getElementById('view-intro').classList.add('hidden');
         document.getElementById('loading-screen').classList.remove('hidden');
         
@@ -1247,6 +1178,7 @@ const App = {
     hideModal() { document.getElementById('view-dashboard').classList.remove('dashboard-blurred'); document.getElementById('selectionModal').classList.add('hidden'); },
 
     startMode(mode, ids = []) {
+        this.roundOwner = questSession;
         this.hideModal(); this.mode = mode; this.score = 0; this.combo = 0; this.currentQIdx = 0;
         document.getElementById('scoreDisplay').textContent = 0;
         this.queue = (mode === 'classic') ? ['smile', 'duel', 'sort', 'find', 'macro', 'mem', 'puz', 'color'] : ids;
@@ -1328,6 +1260,7 @@ const App = {
         }
 
         const finalPoints = Math.floor((base + bonus) * multiplier * this.difficulty);
+        if (this.roundOwner !== questSession) return;
         this.score += finalPoints;
         userData.totalScore += finalPoints; 
         
@@ -1363,6 +1296,7 @@ const App = {
     },
 
     recordCompletedSession() {
+        if (this.roundOwner !== questSession) return;
         const progress = normalizeGameProgress(userData.gameProgress);
         const now = new Date().toISOString();
         const mode = this.mode || "unknown";
