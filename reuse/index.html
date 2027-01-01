@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>重用授權驗證 · Tool48</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fb;color:#17294c;font:16px/1.6 system-ui,sans-serif}
+main{width:min(680px,94%);margin:36px auto}header{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+strong{font-size:23px;letter-spacing:-1px}code{font-size:14px;background:#dfe9ff;border-radius:7px;padding:5px 10px}
+h1{font-size:clamp(22px,4.5vw,28px);line-height:1.35;margin:23px 0 8px}p{margin:7px 0;color:#455773;font-size:15px}
+a{color:#1546a0}form{background:white;padding:clamp(16px,4vw,28px);border:1px solid #dbe3f2;border-radius:18px;margin:20px 0;box-shadow:0 12px 24px #263c6410}
+label{display:block;font-weight:600;font-size:15px}label+label{margin-top:16px}
+textarea,input,select,button{display:block;width:100%;min-height:46px;border-radius:9px;border:1px solid #a6b6cd;padding:9px 12px;background:white;font:400 16px/1.5 system-ui;color:inherit;margin-top:5px}
+textarea{resize:vertical;font:14px/1.45 monospace}button{background:#204bbe;color:white;cursor:pointer;font-weight:600;border:0}
+button[type=reset]{background:#e7edfb;color:#21468b;flex:0 0 39%;padding-inline:4px}footer{display:flex;gap:12px;margin-top:20px}
+:focus-visible{outline:3px solid #5f46cf;outline-offset:3px}#result{border-left:4px solid;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;padding:16px;margin:18px 0;scroll-margin:1em}
+.ok{background:#dbf5eb;color:#11513b}.error{background:#ffebec;color:#8e2437}
+</style>
+<script src="verify.js" defer></script>
+</head>
+<body>
+<main>
+<header><strong>Tool48</strong><code id="tool">akb_mini_games_2026</code></header>
+<h1>重用授權驗證 <span lang="en">/ Verify a permit</span></h1>
+<p>只適用於跨專案重用。使用工具及分享自己匯出的圖片毋須授權碼。</p>
+<p>驗證只在此裝置進行。授權檔包含可讀資料，請勿公開。<br>Local verification only. Use your actual project details. Do not publish the permit.</p>
+<noscript>請啟用 JavaScript 或使用 README 內的離線驗證指令。</noscript>
+<form autocomplete="off">
+<label>選取授權檔 / Permit file<input type="file" name="file" accept=".t48,.txt"></label>
+<label>或貼上授權碼 / Or paste the code<textarea name="code" rows="3" maxlength="16384" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></label>
+<label>獲授權者 / Recipient<input name="recipient" required maxlength="80" spellcheck="false" autocapitalize="off"></label>
+<label>目標專案完整網址 / Exact destination URL<input name="destination" type="url" required maxlength="240" placeholder="https://example.org/project" spellcheck="false" autocapitalize="off"></label>
+<label>實際用途 / Intended use<select required name="use"><option value="">請選擇 / Select</option><option value="noncommercial">非商業 / Non-commercial</option><option value="commercial">商業 / Commercial</option></select></label>
+<footer><button type="submit">驗證授權 / Verify</button><button type="reset">清除 / Clear</button></footer>
+</form>
+<section id="result" role="status" aria-live="polite" tabindex="-1" hidden></section>
+<p>離線驗證無法確認持有人身份、撤回狀態或是否已按要求署名。第三方素材仍須遵守原有條款。</p>
+<p>申請或查詢授權 / Request permission / 利用許可のお問い合わせ　<a href="https://x.com/sorrysir_gomen" rel="noreferrer">@sorrysir_gomen</a></p>
+</main>
+</body></html>

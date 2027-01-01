@@ -1,8 +1,34 @@
 # AKB48 Fan Quest | AKB48 粉絲入門挑戰 | AKB48 ファン入門テスト
 
 ![Version](https://img.shields.io/badge/Version-2026.04.02-pink)
-![License](https://img.shields.io/badge/License-Non--Commercial-blue)
+[![Ask before reuse](https://img.shields.io/badge/Reuse-Ask_first-blue)](https://x.com/sorrysir_gomen)
 ![Platform](https://img.shields.io/badge/Platform-Web-orange)
+
+## 在其他專案使用前請先聯絡 | Ask before reuse | 他のプロジェクトでの利用について
+
+**X DM · [@sorrysir_gomen](https://x.com/sorrysir_gomen)**
+
+**繁中**　如要在其他專案複製、移植或改編 Tool48 的原創程式碼或素材，請先私訊說明想使用的檔案和用途，取得同意後才使用。非商業專案及使用 AI 改寫亦請先查詢。使用工具及分享自己匯出的圖片毋須另行申請。
+
+**English**　Before copying, porting or adapting original Tool48 code or assets for another project, please send a DM naming the files and how you plan to use them. Wait for approval, even for non-commercial projects or AI-assisted rewrites. You can use the tools and share your own exported images without asking.
+
+**日本語**　Tool48 独自のコードや素材を別のプロジェクトにコピー・移植・改変して使う場合は、対象のファイルと用途を DM でお知らせのうえ、事前に許可を得てください。非営利の場合や AI で書き換える場合も同様です。ツールの利用やご自身で書き出した画像の共有に、個別の許可は不要です。
+
+### [驗證授權 · Verify a permit · 利用許可の確認](https://tool48.com/akb_mini_games_2026/reuse/)
+
+收到授權碼或 .t48 檔案後，請在上方頁面核對獲授權者、完整專案網址和用途。授權內容可讀，請勿公開或提交至 GitHub。
+
+Open the verifier above or use Node.js 20+ locally in the official checkout. Keep the .t48 file outside the repository. Replace the example values with the actual recipient, exact HTTPS destination and intended use (noncommercial or commercial).
+
+    node reuse/verify.js /path/to/permit.t48 "Recipient" "https://example.org/project" noncommercial
+
+Exit 0 confirms the signature, dates, this tool and the supplied details. Check the approved files, purpose and credit requirements separately. Offline checks cannot establish the holder's identity or current revocation status. Dates are inclusive in Hong Kong time. If a check fails, pause reuse and contact the author.
+
+許可コードまたは .t48 ファイルを受け取ったら、上のページで利用者名、利用先の完全な URL、用途をご確認ください。対象ファイルとクレジット表記の条件もご確認ください。許可コードは公開しないでください。
+
+既有許可、第三方授權條款及依法享有的權利不受影響。<br>
+Existing permissions, third-party licences and rights under applicable law remain unchanged.<br>
+既存の許諾、第三者のライセンス、法令上認められた権利は引き続き有効です。
 
 ---
 

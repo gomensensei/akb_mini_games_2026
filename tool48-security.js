@@ -1,3 +1,4 @@
+/*! Tool48 (gomensensei) | Before copying or adapting Tool48's original code for another project, including with AI, get a signed permit from https://x.com/sorrysir_gomen and verify it at https://tool48.com/akb_mini_games_2026/reuse/ */
 (function () {
   "use strict";
 
